@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>Kaingo Reserve Map</title>
+  <meta name="description" content="Offline-ready georeferenced road map for Kaingo Game Reserve with search, live GPS tracking, and labeled pins." />
+
+  <!-- Cross-platform PWA & Theme Meta -->
+  <meta name="theme-color" content="#1B3B2B" />
+  <meta name="application-name" content="Kaingo Map" />
+  <meta name="mobile-web-app-capable" content="yes" />
+
+  <!-- iOS Safari PWA Support -->
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Kaingo Map" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+
+  <!-- Windows / Standard Icons & Manifest -->
+  <link rel="icon" type="image/png" sizes="32x32" href="./icons/favicon-32.png" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+
+  <link rel="stylesheet" href="./css/styles.css" />
+</head>
+<body data-theme="paper">
+  <!-- Full-viewport Interactive Georeferenced Map -->
+  <div id="map-viewport" class="map-viewport" role="application" aria-label="Kaingo Game Reserve Interactive Map" tabindex="0">
+    <canvas id="map-canvas" class="map-canvas"></canvas>
+    <div id="map-markers" class="map-markers" aria-live="polite"></div>
+
+    <!-- Center Crosshair for Precision Pin Drop Mode -->
+    <div id="drop-crosshair" class="drop-crosshair hidden" aria-hidden="true">
+      <div class="crosshair-pin">
+        <svg viewBox="0 0 36 46" width="36" height="46" fill="none">
+          <path d="M18 2C9.716 2 3 8.716 3 17c0 10.6 15 26 15 26s15-15.4 15-26C33 8.716 26.284 2 18 2z" fill="#E5A124" stroke="#1B3B2B" stroke-width="2.5"/>
+          <circle cx="18" cy="17" r="5.5" fill="#1B3B2B"/>
+        </svg>
+      </div>
+      <div class="crosshair-dot"></div>
+    </div>
+  </div>
+
+  <!-- Top Floating Search Bar & Quick Actions -->
+  <header class="top-bar">
+    <div class="search-shell" id="search-shell">
+      <button type="button" class="icon-btn" id="btn-menu" aria-label="Open menu and map layers" title="Menu & Layers">
+        <svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+      <input
+        type="search"
+        id="search-input"
+        class="search-input"
+        placeholder="Search roads, dams, lodges, pins…"
+        autocomplete="off"
+        autocorrect="off"
+        spellcheck="false"
+        aria-label="Search Kaingo map features and saved pins"
+      />
+      <button type="button" class="icon-btn clear-btn hidden" id="btn-search-clear" aria-label="Clear search">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+      <button type="button" class="icon-btn pins-toggle-btn" id="btn-pins-drawer" aria-label="Saved pins" title="Saved Pins">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 21s-6-5.686-6-10a6 6 0 1 1 12 0c0 4.314-6 10-6 10z"/>
+          <circle cx="12" cy="11" r="2.2"/>
+        </svg>
+        <span class="pin-count-badge hidden" id="pin-count-badge">0</span>
+      </button>
+    </div>
+
+    <!-- Search Dropdown Panel -->
+    <div id="search-panel" class="search-panel hidden" role="region" aria-label="Search results">
+      <div class="chip-row" id="search-chips" role="tablist">
+        <button type="button" class="chip active" data-cat="all">All</button>
+        <button type="button" class="chip" data-cat="pin">My Pins</button>
+        <button type="button" class="chip" data-cat="road">Roads</button>
+        <button type="button" class="chip" data-cat="lodge">Lodges</button>
+        <button type="button" class="chip" data-cat="water">Dams &amp; Pans</button>
+        <button type="button" class="chip" data-cat="lookout">Lookouts</button>
+        <button type="button" class="chip" data-cat="plains">Plains</button>
+        <button type="button" class="chip" data-cat="river">Rivers</button>
+      </div>
+      <div id="search-results" class="search-results"></div>
+    </div>
+  </header>
+
+  <!-- Live GPS Telemetry Pill (shown when GPS is active) -->
+  <div id="gps-hud" class="gps-hud hidden" role="status" aria-live="polite">
+    <span class="gps-dot-live" id="gps-dot-live"></span>
+    <div class="gps-hud-text">
+      <div class="gps-hud-primary" id="gps-hud-primary">Acquiring GPS…</div>
+      <div class="gps-hud-sub" id="gps-hud-sub">Waiting for fix</div>
+    </div>
+    <button type="button" class="gps-hud-action" id="btn-pin-gps" title="Drop pin at current GPS location">
+      + Pin
+    </button>
+  </div>
+
+  <!-- Drop Pin Mode Banner -->
+  <div id="drop-banner" class="drop-banner hidden" role="region" aria-label="Drop pin controls">
+    <div class="drop-banner-info">
+      <strong>Aim Pin on Map</strong>
+      <span id="drop-banner-coords">Move map or tap anywhere</span>
+    </div>
+    <div class="drop-banner-actions">
+      <button type="button" class="btn btn-ghost" id="btn-drop-cancel">Cancel</button>
+      <button type="button" class="btn btn-primary" id="btn-drop-confirm">Place Pin</button>
+    </div>
+  </div>
+
+  <!-- Right-side Floating Map Controls -->
+  <div class="map-controls">
+    <div class="control-group">
+      <button type="button" class="fab" id="btn-zoom-in" aria-label="Zoom in" title="Zoom in (+)">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+      </button>
+      <button type="button" class="fab" id="btn-zoom-out" aria-label="Zoom out" title="Zoom out (-)">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+      </button>
+      <button type="button" class="fab" id="btn-fit-reserve" aria-label="Fit entire reserve" title="Fit Reserve">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="15 3 21 3 21 9"/><polyline points="9 21 3 21 3 15"/>
+          <line x1="21" y1="3" x2="14" y2="10"/><line x1="3" y1="21" x2="10" y2="14"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="control-group">
+      <button type="button" class="fab fab-drop" id="btn-drop-mode" aria-label="Drop a labeled pin" title="Drop Pin">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 21s-6-5.686-6-10a6 6 0 1 1 12 0c0 4.314-6 10-6 10z"/>
+          <line x1="12" y1="8.5" x2="12" y2="13.5"/><line x1="9.5" y1="11" x2="14.5" y2="11"/>
+        </svg>
+      </button>
+      <button type="button" class="fab fab-gps" id="btn-gps" aria-label="Show live GPS location" title="Live GPS Location">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3.5"/>
+          <path d="M12 2v3M12 19v3M2 12h3M19 12h3"/>
+          <circle cx="12" cy="12" r="7.5" stroke-opacity="0.45"/>
+        </svg>
+      </button>
+    </div>
+  </div>
+
+  <!-- Bottom-Left Scale Bar, Coordinates & Offline Badge -->
+  <div class="bottom-left-hud">
+    <div class="scale-pill" id="scale-pill">
+      <div class="scale-bar-line" id="scale-bar-line"></div>
+      <span id="scale-bar-label">1 km</span>
+    </div>
+    <button type="button" class="coords-pill" id="coords-pill" title="Tap to copy center coordinates">
+      <span id="center-coords">-24.0724°, 27.7991°</span>
+    </button>
+  </div>
+
+  <!-- Selected Place / Pin Info Bottom Card -->
+  <section id="detail-card" class="detail-card hidden" aria-label="Selected location details">
+    <div class="detail-header">
+      <div class="detail-title-wrap">
+        <span class="detail-badge" id="detail-badge">Road</span>
+        <h2 class="detail-title" id="detail-title">Location Name</h2>
+      </div>
+      <button type="button" class="icon-btn" id="btn-detail-close" aria-label="Close details">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <p class="detail-notes hidden" id="detail-notes"></p>
+    <div class="detail-meta" id="detail-meta"></div>
+    <div class="detail-actions" id="detail-actions"></div>
+  </section>
+
+  <!-- Slide-over Menu, Layers, Legend, Offline & Install Drawer -->
+  <div id="drawer-backdrop" class="drawer-backdrop hidden"></div>
+  <aside id="menu-drawer" class="drawer drawer-left hidden" aria-label="Map menu and settings">
+    <div class="drawer-header">
+      <div class="brand-lockup">
+        <img src="./icons/icon-192.png" alt="" width="34" height="34" class="brand-icon" />
+        <div>
+          <h1 class="brand-title">Kaingo Reserve</h1>
+          <p class="brand-sub">Georeferenced Field Map</p>
+        </div>
+      </div>
+      <button type="button" class="icon-btn" id="btn-menu-close" aria-label="Close menu">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="drawer-body">
+      <!-- Map Style / Basemap -->
+      <div class="drawer-section">
+        <h3 class="section-label">Map Appearance</h3>
+        <div class="segmented" id="style-selector">
+          <button type="button" class="seg-btn active" data-style="paper">PDF Map</button>
+          <button type="button" class="seg-btn" data-style="night">Night</button>
+          <button type="button" class="seg-btn" data-style="satellite">Satellite</button>
+        </div>
+        <p class="section-hint">PDF &amp; Night modes work 100% offline. Satellite overlays Kaingo roads onto imagery when online.</p>
+      </div>
+
+      <!-- Map Overlays -->
+      <div class="drawer-section">
+        <h3 class="section-label">Overlays</h3>
+        <label class="toggle-row">
+          <span>Show Custom Pins</span>
+          <input type="checkbox" id="toggle-pins" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Show Reserve Boundary Highlight</span>
+          <input type="checkbox" id="toggle-boundary" />
+        </label>
+        <label class="toggle-row">
+          <span>Enhanced Landmark Labels</span>
+          <input type="checkbox" id="toggle-labels" />
+        </label>
+      </div>
+
+      <!-- Original PDF Legend -->
+      <div class="drawer-section">
+        <h3 class="section-label">Kaingo Roads Legend</h3>
+        <ul class="legend-list">
+          <li><span class="legend-swatch swatch-main"></span>Main Road</li>
+          <li><span class="legend-swatch swatch-secondary"></span>Secondary Road</li>
+          <li><span class="legend-swatch swatch-mgmt"></span>Management Road</li>
+          <li><span class="legend-swatch swatch-river"></span>River</li>
+          <li><span class="legend-swatch swatch-boundary"></span>Kaingo Game Reserve Boundary</li>
+        </ul>
+      </div>
+
+      <!-- Offline Storage -->
+      <div class="drawer-section">
+        <h3 class="section-label">Offline Bush Readiness</h3>
+        <div class="offline-card">
+          <div class="offline-status-row">
+            <span class="status-dot" id="net-status-dot"></span>
+            <span id="offline-status-text">Checking offline cache…</span>
+          </div>
+          <div class="progress-track hidden" id="offline-progress-track">
+            <div class="progress-fill" id="offline-progress-fill"></div>
+          </div>
+          <button type="button" class="btn btn-primary btn-full" id="btn-download-offline">
+            Download Full HD Map Offline
+          </button>
+        </div>
+      </div>
+
+      <!-- Install PWA Section (Android / Windows / iOS) -->
+      <div class="drawer-section" id="install-section">
+        <h3 class="section-label">Install on Device</h3>
+        <button type="button" class="btn btn-accent btn-full hidden" id="btn-install-pwa">
+          Install Kaingo Map App
+        </button>
+        <div id="ios-install-guide" class="ios-guide hidden">
+          <strong>Install on iPhone / iPad:</strong> Tap Safari's <em>Share</em> icon, then choose <em>Add to Home Screen</em> for full-screen offline use.
+        </div>
+        <p class="section-hint" id="install-hint">
+          Installable on iOS Safari, Android Chrome, and Windows Edge/Chrome for instant offline field access.
+        </p>
+      </div>
+
+      <!-- Data Export/Import -->
+      <div class="drawer-section">
+        <h3 class="section-label">Pins Backup &amp; Sharing</h3>
+        <div class="btn-row">
+          <button type="button" class="btn btn-secondary" id="btn-export-geojson">Export GeoJSON</button>
+          <button type="button" class="btn btn-secondary" id="btn-export-gpx">Export GPX</button>
+        </div>
+        <div class="btn-row" style="margin-top:8px;">
+          <button type="button" class="btn btn-ghost btn-full" id="btn-import-pins">Import GeoJSON / GPX</button>
+          <input type="file" id="file-import-pins" accept=".json,.geojson,.gpx" class="hidden" />
+        </div>
+      </div>
+
+      <div class="drawer-footer">
+        Source: <code>Kaingo_Roads_Georef.pdf</code> (WGS27 → WGS84)
+      </div>
+    </div>
+  </aside>
+
+  <!-- Slide-over Saved Pins Drawer -->
+  <aside id="pins-drawer" class="drawer drawer-right hidden" aria-label="Saved labeled pins">
+    <div class="drawer-header">
+      <div>
+        <h2 class="drawer-title">Saved Pins</h2>
+        <p class="brand-sub" id="pins-drawer-count">0 labeled pins</p>
+      </div>
+      <button type="button" class="icon-btn" id="btn-pins-close" aria-label="Close pins list">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="pins-toolbar">
+      <button type="button" class="btn btn-primary btn-full" id="btn-drawer-new-pin">+ Drop New Pin</button>
+    </div>
+    <div id="pins-list" class="pins-list"></div>
+  </aside>
+
+  <!-- Pin Create / Edit Modal -->
+  <div id="pin-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pin-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="pin-modal-title">Label Pin</h2>
+        <button type="button" class="icon-btn" id="btn-modal-close" aria-label="Close dialog">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <form id="pin-form" class="pin-form">
+        <input type="hidden" id="pin-id" />
+
+        <div class="field">
+          <label for="pin-label">Pin Label *</label>
+          <input type="text" id="pin-label" required maxlength="80" placeholder="e.g. Leopard sighting, Water leak, Sundowner spot" />
+        </div>
+
+        <div class="field">
+          <label for="pin-category">Category</label>
+          <select id="pin-category">
+            <option value="sighting">Wildlife Sighting</option>
+            <option value="poi">Point of Interest</option>
+            <option value="camp">Camp / Lodge</option>
+            <option value="water">Water / Dam</option>
+            <option value="gate">Gate / Fence</option>
+            <option value="hazard">Road / Maintenance</option>
+          </select>
+        </div>
+
+        <div class="field">
+          <label>Pin Color</label>
+          <div class="color-picker" id="pin-color-picker">
+            <button type="button" class="color-swatch active" data-color="#E5A124" style="--sw:#E5A124" aria-label="Amber"></button>
+            <button type="button" class="color-swatch" data-color="#DC2626" style="--sw:#DC2626" aria-label="Red"></button>
+            <button type="button" class="color-swatch" data-color="#16A34A" style="--sw:#16A34A" aria-label="Green"></button>
+            <button type="button" class="color-swatch" data-color="#2563EB" style="--sw:#2563EB" aria-label="Blue"></button>
+            <button type="button" class="color-swatch" data-color="#9333EA" style="--sw:#9333EA" aria-label="Purple"></button>
+            <button type="button" class="color-swatch" data-color="#334155" style="--sw:#334155" aria-label="Slate"></button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="pin-notes">Notes (optional)</label>
+          <textarea id="pin-notes" rows="2" maxlength="400" placeholder="Add field notes, time, or directions…"></textarea>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label for="pin-lat">Latitude</label>
+            <input type="number" id="pin-lat" step="0.000001" required />
+          </div>
+          <div class="field">
+            <label for="pin-lon">Longitude</label>
+            <input type="number" id="pin-lon" step="0.000001" required />
+          </div>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-danger hidden" id="btn-pin-delete">Delete</button>
+          <div style="flex:1"></div>
+          <button type="button" class="btn btn-ghost" id="btn-pin-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Pin</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Non-blocking Toast Feedback -->
+  <div id="toast-container" class="toast-container" role="status" aria-live="polite"></div>
+
+  <script src="./js/map-engine.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
