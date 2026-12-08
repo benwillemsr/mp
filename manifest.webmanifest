@@ -43,6 +43,13 @@
       "description": "Drop a labeled pin on the reserve map",
       "url": "./index.html#drop-pin",
       "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
+    },
+    {
+      "name": "Record GPS Track",
+      "short_name": "Record Track",
+      "description": "Start recording a live GPS track with Screen Wake Lock",
+      "url": "./index.html#record-track",
+      "icons": [{ "src": "./icons/icon-192.png", "sizes": "192x192" }]
     }
   ]
 }

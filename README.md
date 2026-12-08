@@ -1,12 +1,15 @@
 # Kaingo Reserve Map PWA
 
-An offline-first Progressive Web App (PWA) for **iOS**, **Android**, and **Windows** built directly from the georeferenced PDF `Kaingo_Roads_Georef.pdf` (WGS27 → WGS84 / Web Mercator).
+An offline-first Progressive Web App (PWA) for **iOS**, **Android**, and **Windows** built directly from the georeferenced PDF `Kaingo_Roads_and_Points.pdf` (WGS27 → WGS84 / Web Mercator).
 
 ## Features
 
-- **Georeferenced PDF Map (`Kaingo_Roads_Georef.pdf`)**: Rendered at 300 DPI into 357 crisp 512×512 Retina map tiles (`2.75 MB` total) with exact sub-meter georeferencing, plus **PDF Map**, **Night Drive**, and **Satellite Overlay** modes.
-- **Searchable Map**: Instant search and category filtering across **187 unique roads, lodges, dams/pans, lookouts, plains, and rivers** extracted directly from the PDF, plus all of your custom pins.
-- **Live GPS Location**: Real-time GPS tracking (`navigator.geolocation.watchPosition`) with accuracy radius halo, compass/movement heading cone, follow mode, speed readout, and automatic *Inside Kaingo Reserve* / distance-to-reserve status.
+- **Georeferenced PDF Map (`Kaingo_Roads_and_Points.pdf`)**: Rendered at 300 DPI into crisp 512×512 Retina map tiles with exact sub-meter georeferencing (roads, provincial/district roads, rivers, reserve boundary, and point features), plus **PDF Map**, **Night Drive**, and **Satellite Overlay** modes.
+- **Searchable Map & Enhanced Landmarks**: Instant search and category filtering across all roads, rivers, plains, and reserve point features (`Bridge`, `Camp`, `Gate`, `Lodge`, `Rest Area`, `View Point`, `Workshop`, `Pan`, `Dam`, `Waterhole`) extracted directly from the PDF, plus your custom pins and tracks.
+- **Live GPS Tracking & Track Recording**:
+  - Real-time GPS tracking (`navigator.geolocation.watchPosition`) with accuracy radius halo, compass/movement heading cone, follow mode, speed readout, and automatic *Inside Kaingo Reserve* / distance-to-reserve status.
+  - One-tap **GPS Track Recording** with live breadcrumb trail, distance/duration/speed/point telemetry, pause/resume (multi-segment), jitter filtering, automatic crash-recovery drafts, saved tracks library, and **GPX / GeoJSON** export & import for QGIS / Garmin / Avenza.
+  - **Screen Wake Lock** automatically keeps the display awake while recording (with a manual *Keep Screen Awake* toggle in the menu) so mobile browsers don't pause GPS mid-drive.
 - **Labeled Custom Pins**:
   - Drop pins via the **Drop Pin** crosshair button, **long-pressing** anywhere on the map (or **right-clicking** on Windows), **Pin My GPS**, or tapping **+ Drop Pin Here** on any searched road/landmark.
   - Customize labels, categories, pin colors, field notes, and exact coordinates.

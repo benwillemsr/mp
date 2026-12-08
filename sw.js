@@ -1,10 +1,10 @@
 /**
  * Kaingo Reserve Map — Offline-First Service Worker
- * Precaches the complete app shell, searchable places index, and overview tiles (Z11-Z13),
- * and caches HD tiles (Z14-Z15) into kaingo-tiles-v1 on demand or via the Offline button.
+ * Precaches the complete app shell, searchable places index, and overview tiles (Z11-Z13)
+ * with HTTP-cache-bypassing `cache: "reload"` on install so map rebuilds always propagate cleanly.
  */
-const APP_CACHE = "kaingo-shell-v2";
-const TILE_CACHE = "kaingo-tiles-v1";
+const APP_CACHE = "kaingo-shell-v6";
+const TILE_CACHE = "kaingo-tiles-v3";
 
 const SHELL_ASSETS = [
   "./",
@@ -26,9 +26,16 @@ self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
       const shellCache = await caches.open(APP_CACHE);
-      await shellCache.addAll(SHELL_ASSETS);
+      await Promise.all(
+        SHELL_ASSETS.map(async (url) => {
+          const resp = await fetch(new Request(url, { cache: "reload" }));
+          if (resp && resp.ok) {
+            await shellCache.put(url, resp);
+          }
+        })
+      );
 
-      // Warm overview tiles (Z11..Z13 = 44 tiny tiles) so reserve works offline immediately
+      // Warm overview tiles (Z11..Z13) bypassing stale HTTP cache
       try {
         const metaResp = await shellCache.match("./data/map-meta.json");
         if (metaResp) {
@@ -41,9 +48,14 @@ self.addEventListener("install", (event) => {
             }
           }
           await Promise.all(
-            overviewUrls.map((u) =>
-              tileCache.match(u).then((hit) => (hit ? null : tileCache.add(u).catch(() => null)))
-            )
+            overviewUrls.map(async (u) => {
+              const hit = await tileCache.match(u);
+              if (hit) return;
+              try {
+                const resp = await fetch(new Request(u, { cache: "reload" }));
+                if (resp && resp.ok) await tileCache.put(u, resp);
+              } catch (_) {}
+            })
           );
         }
       } catch (_) {}
@@ -84,7 +96,7 @@ self.addEventListener("fetch", (event) => {
       caches.open(TILE_CACHE).then(async (cache) => {
         const cached = await cache.match(req);
         if (cached) return cached;
-        const resp = await fetch(req);
+        const resp = await fetch(req, { cache: "no-cache" });
         if (resp && resp.ok) {
           cache.put(req, resp.clone());
         }
@@ -94,10 +106,10 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // Navigation requests: serve cached index.html cleanly if offline
+  // Navigation requests: network-first (no-cache) with immediate offline fallback
   if (req.mode === "navigate") {
     event.respondWith(
-      fetch(req)
+      fetch(req, { cache: "no-cache" })
         .then((resp) => {
           if (resp && resp.ok) {
             caches.open(APP_CACHE).then((c) => c.put("./index.html", resp.clone()));
@@ -109,11 +121,28 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
-  // App Shell & Data assets: Cache-first with background refresh
+  // Data JSON files: network-first (no-cache) when online so map updates propagate immediately, with offline cache fallback
+  if (url.pathname.includes("/data/")) {
+    event.respondWith(
+      caches.open(APP_CACHE).then(async (cache) => {
+        try {
+          const resp = await fetch(req, { cache: "no-cache" });
+          if (resp && resp.ok) {
+            cache.put(req, resp.clone());
+            return resp;
+          }
+        } catch (_) {}
+        return cache.match(req);
+      })
+    );
+    return;
+  }
+
+  // App Shell assets: Cache-first with background revalidation (no-cache)
   event.respondWith(
     caches.open(APP_CACHE).then(async (cache) => {
       const cached = await cache.match(req);
-      const fetchPromise = fetch(req)
+      const fetchPromise = fetch(req, { cache: "no-cache" })
         .then((resp) => {
           if (resp && resp.ok) cache.put(req, resp.clone());
           return resp;

@@ -64,6 +64,13 @@
           <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
         </svg>
       </button>
+      <button type="button" class="icon-btn pins-toggle-btn" id="btn-tracks-drawer" aria-label="Recorded GPS tracks" title="Recorded Tracks">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="5" cy="18" r="2.2"/><circle cx="19" cy="6" r="2.2"/>
+          <path d="M7.2 17.2c3.2-1 2.8-5.5 5.4-6.4 2.4-.8 2.8-3.8 4.4-4.4"/>
+        </svg>
+        <span class="pin-count-badge track-badge hidden" id="track-count-badge">0</span>
+      </button>
       <button type="button" class="icon-btn pins-toggle-btn" id="btn-pins-drawer" aria-label="Saved pins" title="Saved Pins">
         <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 21s-6-5.686-6-10a6 6 0 1 1 12 0c0 4.314-6 10-6 10z"/>
@@ -78,10 +85,12 @@
       <div class="chip-row" id="search-chips" role="tablist">
         <button type="button" class="chip active" data-cat="all">All</button>
         <button type="button" class="chip" data-cat="pin">My Pins</button>
+        <button type="button" class="chip" data-cat="track">Tracks</button>
+        <button type="button" class="chip" data-cat="lodge">Lodges &amp; Camps</button>
+        <button type="button" class="chip" data-cat="water">Dams, Pans &amp; Water</button>
+        <button type="button" class="chip" data-cat="lookout">View Points &amp; Rest</button>
+        <button type="button" class="chip" data-cat="facility">Gates &amp; Bridges</button>
         <button type="button" class="chip" data-cat="road">Roads</button>
-        <button type="button" class="chip" data-cat="lodge">Lodges</button>
-        <button type="button" class="chip" data-cat="water">Dams &amp; Pans</button>
-        <button type="button" class="chip" data-cat="lookout">Lookouts</button>
         <button type="button" class="chip" data-cat="plains">Plains</button>
         <button type="button" class="chip" data-cat="river">Rivers</button>
       </div>
@@ -99,6 +108,32 @@
     <button type="button" class="gps-hud-action" id="btn-pin-gps" title="Drop pin at current GPS location">
       + Pin
     </button>
+  </div>
+
+  <!-- Live GPS Track Recording Bar -->
+  <div id="track-rec-bar" class="track-rec-bar hidden" role="region" aria-label="GPS track recording controls">
+    <div class="track-rec-top">
+      <div class="track-rec-status">
+        <span class="rec-dot" id="rec-dot"></span>
+        <strong id="rec-status-label">Recording Track</strong>
+        <span class="wake-pill hidden" id="wake-pill" title="Screen Wake Lock active">Awake</span>
+      </div>
+      <div class="track-rec-actions">
+        <button type="button" class="btn btn-rec-ghost btn-sm" id="btn-rec-pause">Pause</button>
+        <button type="button" class="btn btn-accent btn-sm" id="btn-rec-save">Save</button>
+        <button type="button" class="icon-btn rec-discard-btn" id="btn-rec-discard" aria-label="Discard track" title="Discard track">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+    </div>
+    <div class="track-rec-metrics">
+      <div class="rec-metric"><span id="rec-dist">0.00 km</span><small>Distance</small></div>
+      <div class="rec-metric"><span id="rec-dur">00:00</span><small>Duration</small></div>
+      <div class="rec-metric"><span id="rec-spd">0 km/h</span><small>Speed</small></div>
+      <div class="rec-metric"><span id="rec-pts">0</span><small>Points</small></div>
+    </div>
   </div>
 
   <!-- Drop Pin Mode Banner -->
@@ -135,6 +170,12 @@
     </div>
 
     <div class="control-group">
+      <button type="button" class="fab fab-record" id="btn-record-track" aria-label="Record GPS track" title="Record GPS Track">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="8.5"/>
+          <circle cx="12" cy="12" r="4" fill="currentColor" stroke="none"/>
+        </svg>
+      </button>
       <button type="button" class="fab fab-drop" id="btn-drop-mode" aria-label="Drop a labeled pin" title="Drop Pin">
         <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
           <path d="M12 21s-6-5.686-6-10a6 6 0 1 1 12 0c0 4.314-6 10-6 10z"/>
@@ -212,10 +253,14 @@
 
       <!-- Map Overlays -->
       <div class="drawer-section">
-        <h3 class="section-label">Overlays</h3>
+        <h3 class="section-label">Overlays &amp; Screen</h3>
         <label class="toggle-row">
           <span>Show Custom Pins</span>
           <input type="checkbox" id="toggle-pins" checked />
+        </label>
+        <label class="toggle-row">
+          <span>Show Recorded Tracks</span>
+          <input type="checkbox" id="toggle-tracks" checked />
         </label>
         <label class="toggle-row">
           <span>Show Reserve Boundary Highlight</span>
@@ -225,12 +270,19 @@
           <span>Enhanced Landmark Labels</span>
           <input type="checkbox" id="toggle-labels" />
         </label>
+        <label class="toggle-row">
+          <span>Keep Screen Awake</span>
+          <input type="checkbox" id="toggle-wakelock" />
+        </label>
+        <p class="section-hint" id="wakelock-hint">Automatically activates while recording a GPS track so mobile GPS does not pause.</p>
       </div>
 
       <!-- Original PDF Legend -->
       <div class="drawer-section">
-        <h3 class="section-label">Kaingo Roads Legend</h3>
+        <h3 class="section-label">Kaingo Map Legend</h3>
         <ul class="legend-list">
+          <li><span class="legend-swatch swatch-provincial"></span>Provincial Road</li>
+          <li><span class="legend-swatch swatch-district"></span>District Road (Gravel)</li>
           <li><span class="legend-swatch swatch-main"></span>Main Road</li>
           <li><span class="legend-swatch swatch-secondary"></span>Secondary Road</li>
           <li><span class="legend-swatch swatch-mgmt"></span>Management Road</li>
@@ -272,7 +324,7 @@
 
       <!-- Data Export/Import -->
       <div class="drawer-section">
-        <h3 class="section-label">Pins Backup &amp; Sharing</h3>
+        <h3 class="section-label">Pins &amp; Tracks Backup</h3>
         <div class="btn-row">
           <button type="button" class="btn btn-secondary" id="btn-export-geojson">Export GeoJSON</button>
           <button type="button" class="btn btn-secondary" id="btn-export-gpx">Export GPX</button>
@@ -284,7 +336,7 @@
       </div>
 
       <div class="drawer-footer">
-        Source: <code>Kaingo_Roads_Georef.pdf</code> (WGS27 → WGS84)
+        Source: <code>Kaingo_Roads_and_Points.pdf</code> (WGS27 → WGS84)
       </div>
     </div>
   </aside>
@@ -307,6 +359,72 @@
     </div>
     <div id="pins-list" class="pins-list"></div>
   </aside>
+
+  <!-- Slide-over Saved Tracks Drawer -->
+  <aside id="tracks-drawer" class="drawer drawer-right hidden" aria-label="Recorded GPS tracks">
+    <div class="drawer-header">
+      <div>
+        <h2 class="drawer-title">GPS Tracks</h2>
+        <p class="brand-sub" id="tracks-drawer-count">0 saved tracks</p>
+      </div>
+      <button type="button" class="icon-btn" id="btn-tracks-close" aria-label="Close tracks list">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+        </svg>
+      </button>
+    </div>
+    <div class="pins-toolbar">
+      <button type="button" class="btn btn-primary btn-full" id="btn-drawer-start-track">● Start GPS Track</button>
+    </div>
+    <div id="tracks-list" class="pins-list"></div>
+  </aside>
+
+  <!-- Save / Edit Track Modal -->
+  <div id="track-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="track-modal-title">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="track-modal-title">Save GPS Track</h2>
+        <button type="button" class="icon-btn" id="btn-track-modal-close" aria-label="Close dialog">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/>
+          </svg>
+        </button>
+      </div>
+      <form id="track-form" class="pin-form">
+        <input type="hidden" id="track-id" />
+        <div class="track-modal-stats" id="track-modal-stats"></div>
+
+        <div class="field">
+          <label for="track-name">Track Name *</label>
+          <input type="text" id="track-name" required maxlength="80" placeholder="e.g. Morning Patrol – East, Fence Check" />
+        </div>
+
+        <div class="field">
+          <label>Track Color</label>
+          <div class="color-picker" id="track-color-picker">
+            <button type="button" class="color-swatch active" data-color="#DC2626" style="--sw:#DC2626" aria-label="Red"></button>
+            <button type="button" class="color-swatch" data-color="#2563EB" style="--sw:#2563EB" aria-label="Blue"></button>
+            <button type="button" class="color-swatch" data-color="#16A34A" style="--sw:#16A34A" aria-label="Green"></button>
+            <button type="button" class="color-swatch" data-color="#E5A124" style="--sw:#E5A124" aria-label="Amber"></button>
+            <button type="button" class="color-swatch" data-color="#9333EA" style="--sw:#9333EA" aria-label="Purple"></button>
+            <button type="button" class="color-swatch" data-color="#0D9488" style="--sw:#0D9488" aria-label="Teal"></button>
+          </div>
+        </div>
+
+        <div class="field">
+          <label for="track-notes">Notes (optional)</label>
+          <textarea id="track-notes" rows="2" maxlength="400" placeholder="Add patrol notes, sightings, or road conditions…"></textarea>
+        </div>
+
+        <div class="modal-actions">
+          <button type="button" class="btn btn-danger hidden" id="btn-track-delete">Delete</button>
+          <div style="flex:1"></div>
+          <button type="button" class="btn btn-ghost" id="btn-track-cancel">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Track</button>
+        </div>
+      </form>
+    </div>
+  </div>
 
   <!-- Pin Create / Edit Modal -->
   <div id="pin-modal" class="modal-overlay hidden" role="dialog" aria-modal="true" aria-labelledby="pin-modal-title">

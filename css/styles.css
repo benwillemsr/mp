@@ -192,6 +192,11 @@ html, body {
 .landmark-pill[data-cat="water"] { background: rgba(12, 92, 168, 0.88); }
 .landmark-pill[data-cat="lodge"] { background: rgba(164, 62, 24, 0.90); }
 .landmark-pill[data-cat="lookout"] { background: rgba(124, 58, 173, 0.88); }
+.landmark-pill[data-cat="facility"] { background: rgba(30, 58, 47, 0.92); }
+.landmark-pill[data-ptype="Gate"] { background: rgba(180, 83, 9, 0.92); }
+.landmark-pill[data-ptype="Bridge"] { background: rgba(51, 65, 85, 0.92); }
+.landmark-pill[data-ptype="Workshop"] { background: rgba(71, 85, 105, 0.92); }
+.landmark-pill[data-ptype="Rest Area"] { background: rgba(21, 128, 61, 0.90); }
 
 /* Search Target Pulse */
 .search-target-el {
@@ -354,6 +359,16 @@ html, body {
   align-items: center;
   justify-content: center;
   line-height: 1;
+}
+
+.pin-count-badge.track-badge {
+  background: var(--gps-blue);
+  color: #FFFFFF;
+}
+
+.pin-count-badge.track-badge.recording {
+  background: var(--danger);
+  animation: blinkDot 1s infinite;
 }
 
 /* Search Panel */
@@ -554,6 +569,140 @@ html, body {
   flex-shrink: 0;
 }
 
+/* ---------- Live GPS Track Recording Bar ---------- */
+.track-rec-bar {
+  position: fixed;
+  bottom: calc(16px + var(--safe-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 64;
+  width: min(440px, calc(100vw - 24px));
+  background: var(--brand);
+  color: #FFFFFF;
+  border-radius: var(--radius-lg);
+  padding: 12px 14px;
+  box-shadow: var(--shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.track-rec-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.track-rec-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 13.5px;
+}
+
+.rec-dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: #EF4444;
+  box-shadow: 0 0 0 4px rgba(239, 68, 68, 0.32);
+  flex-shrink: 0;
+  animation: blinkDot 1.1s infinite;
+}
+
+.rec-dot.paused {
+  background: var(--accent);
+  box-shadow: 0 0 0 4px rgba(229, 161, 36, 0.28);
+  animation: none;
+}
+
+.wake-pill {
+  font-size: 10.5px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  padding: 2px 7px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  color: #FDE68A;
+}
+
+.track-rec-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.btn-rec-ghost {
+  background: rgba(255, 255, 255, 0.12);
+  color: #FFFFFF;
+  border-color: rgba(255, 255, 255, 0.28);
+}
+
+.rec-discard-btn {
+  width: 32px;
+  height: 32px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.rec-discard-btn:hover {
+  background: rgba(255, 255, 255, 0.15);
+  color: #FFFFFF;
+}
+
+.track-rec-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.rec-metric {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.rec-metric span {
+  font-family: var(--font-mono);
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.rec-metric small {
+  font-size: 10.5px;
+  opacity: 0.72;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.track-modal-stats {
+  padding: 9px 12px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-subtle);
+  border: 1px solid var(--border);
+  font-size: 12.5px;
+  font-family: var(--font-mono);
+  color: var(--text-secondary);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+}
+
+.track-vis-toggle {
+  flex-shrink: 0;
+  margin-top: 2px;
+  width: 18px;
+  height: 18px;
+  accent-color: var(--brand);
+  cursor: pointer;
+}
+
 /* ---------- Drop Pin Mode Banner ---------- */
 .drop-banner {
   position: fixed;
@@ -646,6 +795,28 @@ html, body {
 
 .fab:active {
   transform: scale(0.93);
+}
+
+.fab-record {
+  color: var(--danger);
+}
+
+.fab-record.recording {
+  background: var(--danger);
+  color: #FFFFFF;
+  border-color: var(--danger);
+  animation: recPulse 1.5s ease-in-out infinite;
+}
+
+.fab-record.paused {
+  background: var(--accent);
+  color: #16281F;
+  border-color: var(--accent);
+}
+
+@keyframes recPulse {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45), var(--shadow-md); }
+  50% { box-shadow: 0 0 0 8px rgba(220, 38, 38, 0), var(--shadow-md); }
 }
 
 .fab-drop {
@@ -963,6 +1134,18 @@ html, body {
   flex-shrink: 0;
 }
 
+.swatch-provincial {
+  height: 5px;
+  background: #C81E1E;
+  border-top: 1px solid #16281F;
+  border-bottom: 1px solid #16281F;
+}
+.swatch-district {
+  height: 4px;
+  background: #E1E1E1;
+  border-top: 1px solid #4D6256;
+  border-bottom: 1px solid #4D6256;
+}
 .swatch-main { border-top: 3px solid #FF0000; }
 .swatch-secondary { border-top: 2.5px solid #FF5500; }
 .swatch-mgmt { border-top: 2.5px dashed #4CE600; }

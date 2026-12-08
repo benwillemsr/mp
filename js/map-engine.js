@@ -98,9 +98,13 @@
 
       this.style = "paper"; // 'paper' | 'night' | 'satellite'
       this.showBoundary = false;
+      this.showTracks = true;
 
-      // Live GPS state
+      // Live GPS & Tracks state
       this.gps = null; // { lat, lon, accuracy, heading, speed, timestamp }
+      this.tracks = []; // Saved tracks: [{ id, color, visible, segments: [[{lat,lon},...]] }]
+      this.activeTrack = null; // In-progress recording track
+      this.selectedTrackId = null;
 
       // Tile image caches
       this.pdfCache = new Map();
@@ -483,6 +487,40 @@
       this.requestRender();
     }
 
+    setTracks(tracks, selectedTrackId = null) {
+      this.tracks = Array.isArray(tracks) ? tracks : [];
+      this.selectedTrackId = selectedTrackId;
+      this.requestRender();
+    }
+
+    setActiveTrack(track) {
+      this.activeTrack = track || null;
+      this.requestRender();
+    }
+
+    setShowTracks(flag) {
+      this.showTracks = !!flag;
+      this.requestRender();
+    }
+
+    fitPoints(points, padPx = 56, animate = true) {
+      if (!points || points.length === 0) return;
+      let south = Infinity, north = -Infinity, west = Infinity, east = -Infinity;
+      for (const p of points) {
+        const lat = Array.isArray(p) ? p[0] : p.lat;
+        const lon = Array.isArray(p) ? p[1] : p.lon;
+        if (lat < south) south = lat;
+        if (lat > north) north = lat;
+        if (lon < west) west = lon;
+        if (lon > east) east = lon;
+      }
+      if (Math.abs(north - south) < 0.0004 && Math.abs(east - west) < 0.0004) {
+        this.flyTo((north + south) / 2, (east + west) / 2, Math.max(this.zoom, 15.4), animate ? 420 : 0);
+        return;
+      }
+      this.fitBounds({ south, north, west, east }, padPx, animate);
+    }
+
     requestRender() {
       this.needsRender = true;
     }
@@ -634,6 +672,79 @@
       ctx.restore();
     }
 
+    _drawTrackSegments(ctx, segments, color, lineWidth, isSelected, isLive) {
+      if (!segments || segments.length === 0) return;
+      ctx.save();
+      ctx.lineCap = "round";
+      ctx.lineJoin = "round";
+
+      // Draw crisp casing outline first for sunlight & satellite readability
+      ctx.beginPath();
+      let firstPt = null;
+      let lastPt = null;
+      for (const seg of segments) {
+        if (!seg || seg.length === 0) continue;
+        for (let i = 0; i < seg.length; i++) {
+          const pt = this.latLonToScreen(seg[i].lat, seg[i].lon);
+          if (!firstPt) firstPt = pt;
+          lastPt = pt;
+          if (i === 0) ctx.moveTo(pt.x, pt.y);
+          else ctx.lineTo(pt.x, pt.y);
+        }
+      }
+
+      const casingColor = this.style === "night" ? "rgba(18, 26, 22, 0.9)" : "rgba(255, 255, 255, 0.92)";
+      ctx.strokeStyle = casingColor;
+      ctx.lineWidth = lineWidth + 3.2;
+      ctx.stroke();
+
+      ctx.strokeStyle = color || "#DC2626";
+      ctx.lineWidth = lineWidth;
+      ctx.stroke();
+
+      // Start & end markers for selected or live tracks
+      if (firstPt && (isSelected || isLive)) {
+        ctx.beginPath();
+        ctx.arc(firstPt.x, firstPt.y, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = "#16A34A";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.stroke();
+      }
+      if (lastPt && isSelected && !isLive) {
+        ctx.beginPath();
+        ctx.arc(lastPt.x, lastPt.y, 5.5, 0, Math.PI * 2);
+        ctx.fillStyle = color || "#DC2626";
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = "#FFFFFF";
+        ctx.stroke();
+      }
+
+      ctx.restore();
+    }
+
+    _drawTracks(ctx) {
+      if (this.showTracks && this.tracks.length > 0) {
+        // Draw non-selected tracks first, then selected track on top
+        for (const trk of this.tracks) {
+          if (trk.visible === false || trk.id === this.selectedTrackId) continue;
+          this._drawTrackSegments(ctx, trk.segments, trk.color || "#2563EB", 3.4, false, false);
+        }
+        if (this.selectedTrackId) {
+          const sel = this.tracks.find((t) => t.id === this.selectedTrackId);
+          if (sel && sel.visible !== false) {
+            this._drawTrackSegments(ctx, sel.segments, sel.color || "#2563EB", 5.0, true, false);
+          }
+        }
+      }
+
+      if (this.activeTrack && this.activeTrack.segments) {
+        this._drawTrackSegments(ctx, this.activeTrack.segments, this.activeTrack.color || "#DC2626", 4.6, true, true);
+      }
+    }
+
     _drawGps(ctx) {
       if (!this.gps) return;
       const pt = this.latLonToScreen(this.gps.lat, this.gps.lon);
@@ -730,6 +841,7 @@
         this._drawBoundary(ctx);
       }
 
+      this._drawTracks(ctx);
       this._drawGps(ctx);
       ctx.restore();
     }
